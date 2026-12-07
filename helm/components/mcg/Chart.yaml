@@ -1,0 +1,5 @@
+apiVersion: v2
+name: mcg
+description: ODF の Multicloud Object Gateway を standalone で作る
+type: application
+version: 0.1.0

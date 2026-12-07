@@ -1,0 +1,23 @@
+tpa:
+  enabled: false
+  namespace: trusted-profile-analyzer
+  name: tpa
+  database:
+    instances: 1
+    storageSize: 45Gi
+  storage:
+    type: mcg
+    bucketName: trustify-tpa
+    filesystemSize: 45Gi
+  oidc:
+    insecure: false
+  importers:
+    cve: true
+    osvGithub: true
+    redhatCsaf: false
+    redhatSboms: false
+
+# 親チャートから渡される
+domain: ""
+oidcIssuerUrl: ""
+loginUser: admin

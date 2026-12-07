@@ -1,0 +1,5 @@
+mcg:
+  enabled: false
+  namespace: openshift-storage
+  dbStorageClassName: ""
+  createStorageSystem: false

@@ -1,0 +1,15 @@
+{{- if .Values.tpa.enabled }}
+# RHDP の画面（ユーザー情報）に TPA の接続先を出すための ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tpa-userinfo
+  namespace: {{ .Values.tpa.namespace }}
+  labels:
+    demo.redhat.com/userinfo: ""
+data:
+  tpa_console_url: "https://server{{ include "tpa.appDomain" . }}"
+  tpa_login_user: {{ .Values.loginUser | quote }}
+  tpa_login_password: "Keycloak 管理者（RHDP の画面に出ているもの）と同じパスワード"
+  tpa_oidc_issuer: {{ .Values.oidcIssuerUrl | quote }}
+{{- end }}

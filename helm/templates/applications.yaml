@@ -1,0 +1,69 @@
+{{- $domain := include "tpa-fsc.domain" . }}
+
+{{- /* ---------- Operator ---------- */}}
+{{- range $key, $op := .Values.operators }}
+{{- if $op.enabled }}
+---
+{{ include "tpa-fsc.application" (dict
+  "root" $
+  "name" (printf "operator-%s" $key)
+  "component" "operator"
+  "namespace" $op.namespace
+  "namespaceLabels" $op.namespaceLabels
+  "values" (dict "operator" (omit $op "namespaceLabels"))
+) }}
+{{- end }}
+{{- end }}
+
+{{- /* ---------- MCG standalone ---------- */}}
+{{- with .Values.components.mcg }}
+{{- if .enabled }}
+---
+{{ include "tpa-fsc.application" (dict
+  "root" $
+  "name" "mcg"
+  "component" "mcg"
+  "namespace" .namespace
+  "values" (dict "mcg" .)
+) }}
+{{- end }}
+{{- end }}
+
+{{- /* ---------- TPA 用 Realm ---------- */}}
+{{- with .Values.components.tpaRealm }}
+{{- if .enabled }}
+{{- $tpa := $.Values.components.tpa }}
+---
+{{ include "tpa-fsc.application" (dict
+  "root" $
+  "name" "tpa-realm"
+  "component" "tpa-realm"
+  "namespace" .keycloakNamespace
+  "values" (dict
+    "realm" .
+    "tpa" (dict "consoleHost" (printf "server-%s.%s" $tpa.namespace $domain))
+    "adminPassword" ($.Values.keycloak.adminPassword | default $.Values.openshift.adminPassword | default "")
+  )
+) }}
+{{- end }}
+{{- end }}
+
+{{- /* ---------- TPA 本体 ---------- */}}
+{{- with .Values.components.tpa }}
+{{- if .enabled }}
+{{- $realm := $.Values.components.tpaRealm }}
+---
+{{ include "tpa-fsc.application" (dict
+  "root" $
+  "name" "tpa"
+  "component" "tpa"
+  "namespace" .namespace
+  "values" (dict
+    "tpa" .
+    "domain" $domain
+    "oidcIssuerUrl" (printf "https://sso.%s/realms/%s" $domain $realm.realm)
+    "loginUser" $realm.adminUsername
+  )
+) }}
+{{- end }}
+{{- end }}

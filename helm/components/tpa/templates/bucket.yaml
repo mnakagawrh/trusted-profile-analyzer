@@ -1,0 +1,15 @@
+{{- if and .Values.tpa.enabled (eq .Values.tpa.storage.type "mcg") }}
+# MCG にバケットを作る。同じ namespace に同名の Secret（AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY）
+# と ConfigMap（BUCKET_HOST など）ができ、Secret は TPA から直接参照する。
+apiVersion: objectbucket.io/v1alpha1
+kind: ObjectBucketClaim
+metadata:
+  name: {{ include "tpa.obcName" . }}
+  namespace: {{ .Values.tpa.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  bucketName: {{ .Values.tpa.storage.bucketName }}
+  storageClassName: openshift-storage.noobaa.io
+{{- end }}

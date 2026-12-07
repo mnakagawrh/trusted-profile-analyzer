@@ -1,0 +1,13 @@
+realm:
+  enabled: false
+  keycloakNamespace: keycloak
+  keycloakCRName: keycloak
+  realm: tpa
+  adminUsername: admin
+
+tpa:
+  # TPA コンソールのホスト名（server-<namespace>.<domain>）
+  consoleHost: ""
+
+# 親チャートから渡される（RHDP が注入する Keycloak 管理者パスワード）
+adminPassword: ""
