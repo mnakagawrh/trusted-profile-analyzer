@@ -1,0 +1,297 @@
+{{- if .Values.realm.enabled }}
+{{- $password := required "adminPassword が空です（RHDP の keycloak.adminPassword が注入されていない）" .Values.adminPassword }}
+{{- $realm := .Values.realm.realm }}
+# KeycloakRealmImport の placeholders から参照する値。
+# Git には置かず、RHDP が注入した管理者パスワードから描画時に作る。
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $realm }}-realm-secrets
+  namespace: {{ .Values.realm.keycloakNamespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+type: Opaque
+stringData:
+  admin-password: {{ $password | quote }}
+  # API 用 cli クライアントのシークレット（パスワードから決定的に作るので、同期のたびに変わらない）
+  cli-secret: {{ printf "%s:%s:cli" $password $realm | sha256sum | trunc 40 | quote }}
+---
+# 新しい Realm を作るだけで、既存の sso Realm には触らない。
+# KeycloakRealmImport は作成専用なので、作成後に中身を変えても既存の Realm には反映されない。
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakRealmImport
+metadata:
+  name: {{ $realm }}
+  namespace: {{ .Values.realm.keycloakNamespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  keycloakCRName: {{ .Values.realm.keycloakCRName }}
+  placeholders:
+    TPA_ADMIN_PASSWORD:
+      secret:
+        name: {{ $realm }}-realm-secrets
+        key: admin-password
+    TPA_CLI_SECRET:
+      secret:
+        name: {{ $realm }}-realm-secrets
+        key: cli-secret
+  realm:
+    realm: {{ $realm }}
+    enabled: true
+    displayName: Trusted Profile Analyzer
+    sslRequired: external
+    registrationAllowed: false
+    loginWithEmailAllowed: false
+    resetPasswordAllowed: false
+
+    # TPA の権限はスコープで決まる。create/update/delete は trustify-manager ロールを持つユーザーにだけ付く
+    roles:
+      realm:
+        - name: trustify-user
+        - name: trustify-manager
+        - name: trustify-admin
+
+    # clientScopes を書くと Keycloak の標準スコープが作られなくなるため、使うものはここで全部定義する
+    clientScopes:
+      - name: basic
+        protocol: openid-connect
+        attributes:
+          include.in.token.scope: "false"
+          display.on.consent.screen: "false"
+        protocolMappers:
+          - name: sub
+            protocol: openid-connect
+            protocolMapper: oidc-sub-mapper
+            config:
+              access.token.claim: "true"
+              introspection.token.claim: "true"
+          - name: auth_time
+            protocol: openid-connect
+            protocolMapper: oidc-usersessionmodel-note-mapper
+            config:
+              user.session.note: AUTH_TIME
+              claim.name: auth_time
+              jsonType.label: long
+              id.token.claim: "true"
+              access.token.claim: "true"
+              introspection.token.claim: "true"
+      - name: profile
+        protocol: openid-connect
+        attributes:
+          include.in.token.scope: "true"
+          display.on.consent.screen: "true"
+        protocolMappers:
+          - name: username
+            protocol: openid-connect
+            protocolMapper: oidc-usermodel-attribute-mapper
+            config:
+              user.attribute: username
+              claim.name: preferred_username
+              jsonType.label: String
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
+              introspection.token.claim: "true"
+          - name: full name
+            protocol: openid-connect
+            protocolMapper: oidc-full-name-mapper
+            config:
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
+              introspection.token.claim: "true"
+          - name: given name
+            protocol: openid-connect
+            protocolMapper: oidc-usermodel-attribute-mapper
+            config:
+              user.attribute: firstName
+              claim.name: given_name
+              jsonType.label: String
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
+              introspection.token.claim: "true"
+          - name: family name
+            protocol: openid-connect
+            protocolMapper: oidc-usermodel-attribute-mapper
+            config:
+              user.attribute: lastName
+              claim.name: family_name
+              jsonType.label: String
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
+              introspection.token.claim: "true"
+      - name: email
+        protocol: openid-connect
+        attributes:
+          include.in.token.scope: "true"
+          display.on.consent.screen: "true"
+        protocolMappers:
+          - name: email
+            protocol: openid-connect
+            protocolMapper: oidc-usermodel-attribute-mapper
+            config:
+              user.attribute: email
+              claim.name: email
+              jsonType.label: String
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
+              introspection.token.claim: "true"
+          - name: email verified
+            protocol: openid-connect
+            protocolMapper: oidc-usermodel-property-mapper
+            config:
+              user.attribute: emailVerified
+              claim.name: email_verified
+              jsonType.label: boolean
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
+              introspection.token.claim: "true"
+      - name: roles
+        protocol: openid-connect
+        attributes:
+          include.in.token.scope: "false"
+          display.on.consent.screen: "true"
+        protocolMappers:
+          - name: realm roles
+            protocol: openid-connect
+            protocolMapper: oidc-usermodel-realm-role-mapper
+            config:
+              claim.name: realm_access.roles
+              jsonType.label: String
+              multivalued: "true"
+              access.token.claim: "true"
+              introspection.token.claim: "true"
+          - name: client roles
+            protocol: openid-connect
+            protocolMapper: oidc-usermodel-client-role-mapper
+            config:
+              claim.name: resource_access.${client_id}.roles
+              jsonType.label: String
+              multivalued: "true"
+              access.token.claim: "true"
+              introspection.token.claim: "true"
+          - name: audience resolve
+            protocol: openid-connect
+            protocolMapper: oidc-audience-resolve-mapper
+            config:
+              access.token.claim: "true"
+              introspection.token.claim: "true"
+      - name: web-origins
+        protocol: openid-connect
+        attributes:
+          include.in.token.scope: "false"
+          display.on.consent.screen: "false"
+        protocolMappers:
+          - name: allowed web origins
+            protocol: openid-connect
+            protocolMapper: oidc-allowed-origins-mapper
+            config:
+              access.token.claim: "true"
+              introspection.token.claim: "true"
+      - name: acr
+        protocol: openid-connect
+        attributes:
+          include.in.token.scope: "false"
+          display.on.consent.screen: "false"
+        protocolMappers:
+          - name: acr loa level
+            protocol: openid-connect
+            protocolMapper: oidc-acr-mapper
+            config:
+              id.token.claim: "true"
+              access.token.claim: "true"
+              introspection.token.claim: "true"
+      {{- range list "read:document" "create:document" "update:document" "delete:document" }}
+      - name: {{ . | quote }}
+        protocol: openid-connect
+        attributes:
+          include.in.token.scope: "true"
+          display.on.consent.screen: "false"
+      {{- end }}
+
+    defaultDefaultClientScopes:
+      - basic
+      - profile
+      - email
+      - roles
+      - web-origins
+      - acr
+
+    # このスコープは trustify-manager ロールを持つユーザーのトークンにだけ入る
+    scopeMappings:
+      {{- range list "create:document" "update:document" "delete:document" }}
+      - clientScope: {{ . | quote }}
+        roles:
+          - trustify-manager
+      {{- end }}
+
+    clients:
+      # TPA の Web UI 用（public クライアント）
+      - clientId: frontend
+        name: TPA frontend
+        enabled: true
+        publicClient: true
+        standardFlowEnabled: true
+        implicitFlowEnabled: true
+        directAccessGrantsEnabled: false
+        serviceAccountsEnabled: false
+        fullScopeAllowed: true
+        redirectUris:
+          - "https://{{ .Values.tpa.consoleHost }}/*"
+        webOrigins:
+          - "+"
+        attributes:
+          post.logout.redirect.uris: "+"
+        defaultClientScopes: &tpaScopes
+          - basic
+          - profile
+          - email
+          - roles
+          - web-origins
+          - acr
+          - "read:document"
+          - "create:document"
+          - "update:document"
+          - "delete:document"
+      # API から SBOM を入れるとき用（client credentials）
+      - clientId: cli
+        name: TPA cli
+        enabled: true
+        publicClient: false
+        clientAuthenticatorType: client-secret
+        secret: ${TPA_CLI_SECRET}
+        standardFlowEnabled: false
+        implicitFlowEnabled: false
+        directAccessGrantsEnabled: false
+        serviceAccountsEnabled: true
+        fullScopeAllowed: true
+        defaultClientScopes: *tpaScopes
+
+    users:
+      - username: {{ .Values.realm.adminUsername }}
+        enabled: true
+        email: {{ .Values.realm.adminUsername }}@example.com
+        emailVerified: true
+        firstName: TPA
+        lastName: Admin
+        credentials:
+          - type: password
+            value: ${TPA_ADMIN_PASSWORD}
+            temporary: false
+        realmRoles:
+          - trustify-user
+          - trustify-manager
+          - trustify-admin
+      - username: service-account-cli
+        enabled: true
+        serviceAccountClientId: cli
+        realmRoles:
+          - trustify-user
+          - trustify-manager
+{{- end }}

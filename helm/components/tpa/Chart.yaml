@@ -1,0 +1,6 @@
+apiVersion: v2
+name: tpa
+description: TPA 本体（CloudNativePG の DB、オブジェクトストレージ、TrustedProfileAnalyzer CR）
+type: application
+version: 0.1.0
+appVersion: "3.1"

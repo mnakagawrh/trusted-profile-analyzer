@@ -1,0 +1,137 @@
+# Trusted Profile Analyzer (TPA) 検証環境 - App of Apps
+#
+# 前提にしている払い出し設定（Field Sourced Content - OpenShift (Shared Clusters)）
+#   CNV / multi-node / OpenShift 4.20 / base workloads なし / User Count 0
+#   GitOps Path は "helm"
+
+# ============================================================
+# GitOps
+# ============================================================
+gitops:
+  # 自分のリポジトリの URL に書き換える（RHDP が gitops.repoURL を注入した場合はそちらが優先）
+  repoUrl: "https://github.com/mnakagawrh/trusted-profile-analyzer.git"
+  revision: "main"
+  basePath: "helm"
+  # RHDP（ocp4_workload_field_content）が注入するキー。ここは空のままにしておく
+  repoURL: ""
+  path: ""
+
+argocd:
+  namespace: openshift-gitops
+  project: default
+
+# ============================================================
+# Operator（OLM Subscription）
+# ============================================================
+operators:
+  # CloudNativePG（TPA 用の PostgreSQL）
+  cnpg:
+    enabled: true
+    name: cloudnative-pg
+    namespace: cnpg-system
+    channel: stable-v1
+    source: certified-operators
+    sourceNamespace: openshift-marketplace
+    installPlanApproval: Automatic
+    allNamespaces: true
+
+  # OpenShift Data Foundation（Multicloud Object Gateway だけを使う）
+  # components.tpa.storage.type を filesystem にする場合は false にしてよい
+  odf:
+    enabled: true
+    name: odf-operator
+    namespace: openshift-storage
+    channel: stable-4.20
+    source: redhat-operators
+    sourceNamespace: openshift-marketplace
+    installPlanApproval: Automatic
+    namespaceLabels:
+      openshift.io/cluster-monitoring: "true"
+
+  # Trusted Profile Analyzer Operator（OwnNamespace のみ対応のため TPA と同じ namespace に入れる）
+  tpa:
+    enabled: true
+    name: rhtpa-operator
+    namespace: trusted-profile-analyzer
+    channel: stable-v3
+    source: redhat-operators
+    sourceNamespace: openshift-marketplace
+    installPlanApproval: Automatic
+
+# ============================================================
+# コンポーネント
+# ============================================================
+components:
+
+  # MCG standalone（ODF の StorageCluster を MCG だけで作る）
+  mcg:
+    enabled: true
+    namespace: openshift-storage
+    # 空ならクラスタのデフォルト StorageClass を使う
+    dbStorageClassName: ""
+    # ODF のバージョンによっては StorageSystem も必要。必要だった場合だけ true にする
+    createStorageSystem: false
+
+  # 既存の RHBK に TPA 用の Realm を追加する
+  tpaRealm:
+    enabled: true
+    keycloakNamespace: keycloak
+    keycloakCRName: keycloak
+    realm: tpa
+    # TPA にログインするユーザー。パスワードは RHDP が注入する Keycloak 管理者パスワードと同じにする
+    adminUsername: admin
+
+  # TPA 本体（PostgreSQL、バケット、TrustedProfileAnalyzer CR）
+  tpa:
+    enabled: true
+    namespace: trusted-profile-analyzer
+    name: tpa
+
+    database:
+      instances: 1
+      storageSize: 45Gi
+
+    storage:
+      # mcg: MCG の ObjectBucketClaim を使う（製品ドキュメントの構成に近い）
+      # filesystem: PVC に保存する（製品チャートは対応しているが、ドキュメントには載っていない）
+      type: mcg
+      bucketName: trustify-tpa
+      filesystemSize: 45Gi
+
+    oidc:
+      # Ingress の証明書が自己署名で、TPA から Keycloak への接続が失敗するときだけ true にする
+      insecure: false
+
+    importers:
+      cve: true
+      osvGithub: true
+      redhatCsaf: false
+      redhatSboms: false
+
+# ============================================================
+# RHDP が注入する値（ここは空のままにしておく）
+# ============================================================
+deployer:
+  domain: ""
+  apiUrl: ""
+
+guid: ""
+
+keycloak:
+  adminUser: ""
+  adminPassword: ""
+  consoleUrl: ""
+
+openshift:
+  adminUsername: ""
+  adminPassword: ""
+  consoleUrl: ""
+
+litemaas:
+  enabled: false
+  apiUrl: ""
+  apiKey: ""
+  model: ""
+
+fieldContent:
+  deploymentType: "helm"

@@ -1,0 +1,33 @@
+{{- if .Values.mcg.enabled }}
+# Ceph は使わず、MCG（NooBaa）だけを動かす。
+# NooBaa の DB とバッキングストアはクラスタの StorageClass の PV を使う。
+apiVersion: ocs.openshift.io/v1
+kind: StorageCluster
+metadata:
+  name: ocs-storagecluster
+  namespace: {{ .Values.mcg.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  multiCloudGateway:
+    reconcileStrategy: standalone
+    {{- with .Values.mcg.dbStorageClassName }}
+    dbStorageClassName: {{ . }}
+    {{- end }}
+{{- if .Values.mcg.createStorageSystem }}
+---
+apiVersion: odf.openshift.io/v1alpha1
+kind: StorageSystem
+metadata:
+  name: ocs-storagecluster-storagesystem
+  namespace: {{ .Values.mcg.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  kind: storagecluster.ocs.openshift.io/v1
+  name: ocs-storagecluster
+  namespace: {{ .Values.mcg.namespace }}
+{{- end }}
+{{- end }}

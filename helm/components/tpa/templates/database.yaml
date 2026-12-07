@@ -1,0 +1,26 @@
+{{- if .Values.tpa.enabled }}
+# TPA と同じ namespace に置き、CloudNativePG が作る Secret（<name>-app / <name>-superuser）を TPA から直接参照する。
+# TLS は CloudNativePG が標準で有効にするので、TPA 側の sslMode: require を満たせる。
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ include "tpa.dbName" . }}
+  namespace: {{ .Values.tpa.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  instances: {{ .Values.tpa.database.instances }}
+  # DB の作成とマイグレーションに管理者ユーザーが要るため有効にする
+  enableSuperuserAccess: true
+  storage:
+    size: {{ .Values.tpa.database.storageSize }}
+  postgresql:
+    parameters:
+      max_connections: "200"
+      shared_buffers: "512MB"
+  bootstrap:
+    initdb:
+      database: trustify
+      owner: trustify
+{{- end }}

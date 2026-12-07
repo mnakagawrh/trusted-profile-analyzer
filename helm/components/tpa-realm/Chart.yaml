@@ -1,0 +1,5 @@
+apiVersion: v2
+name: tpa-realm
+description: RHDP が入れた RHBK に、TPA 用の Realm を KeycloakRealmImport で追加する
+type: application
+version: 0.1.0

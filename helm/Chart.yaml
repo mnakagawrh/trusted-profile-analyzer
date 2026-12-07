@@ -1,0 +1,6 @@
+apiVersion: v2
+name: tpa-field-content
+description: App of Apps - Red Hat Trusted Profile Analyzer の検証環境を Field Sourced Content で構築する
+type: application
+version: 0.1.0
+appVersion: "3.1"

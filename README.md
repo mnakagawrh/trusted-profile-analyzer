@@ -1,0 +1,89 @@
+# Trusted Profile Analyzer 検証環境（Field Sourced Content）
+
+Red Hat Demo Platform の Field Sourced Content で、Trusted Profile Analyzer（TPA）3.1 の検証環境を作るための Helm チャートです。
+TPA が何で、なぜこの構成にしたかは [tpa-overview.md](tpa-overview.md) にまとめています。
+
+## 何ができるか
+
+払い出しが終わると、ArgoCD が次のものを順に入れます。
+
+- CloudNativePG Operator と、TPA 用の PostgreSQL（`trusted-profile-analyzer` namespace）
+- ODF Operator と、Multicloud Object Gateway（MCG）だけの StorageCluster、TPA 用のバケット
+- RHDP が入れた Keycloak（RHBK）への、TPA 用 Realm（`tpa`）の追加
+- TPA Operator と TrustedProfileAnalyzer CR
+
+```
+helm/
+├── values.yaml                 # ここで有効・無効や設定を切り替える
+├── templates/applications.yaml # コンポーネントごとに ArgoCD Application を作る
+└── components/
+    ├── operator/               # OperatorGroup + Subscription（汎用）
+    ├── mcg/                    # MCG standalone の StorageCluster
+    ├── tpa-realm/              # KeycloakRealmImport（tpa Realm）
+    └── tpa/                    # PostgreSQL、バケット、TrustedProfileAnalyzer CR
+```
+
+## 払い出し前の準備
+
+リポジトリは https://github.com/mnakagawrh/trusted-profile-analyzer です。private にする場合は、払い出し時にアクセストークンを渡します。
+
+`helm/values.yaml` の `gitops.repoUrl` もこのリポジトリにしてあります（RHDP が注入する値が優先されるので、別のリポジトリにコピーしたときも動くはずですが、書き換えておくのが確実です）。
+
+## 払い出し時の設定
+
+カタログは Field Sourced Content - OpenShift (Shared Clusters) を使います。
+
+- クラウド: CNV
+- 構成: multi-node。ワーカーは 3 台、合計 24 vCPU / 64 GB くらいを目安にしています（TPA の server と importer だけで 8 GB ずつ要求するため）
+- OpenShift: 4.20
+- base workloads: すべてチェックなし
+- User Count: 0
+- Existing GitOps Repo?: チェックして、リポジトリの URL、revision（`main`）、GitOps Path に `helm` を入れる
+- Deploy Showroom?: チェックなし
+
+## 払い出し後の確認
+
+払い出し自体は ArgoCD の Application を作った時点で終わるので、そこから TPA が動くまでには少し時間がかかります（Operator のインストールと DB の初期化で、15〜30 分くらいのはずです）。
+
+ArgoCD（openshift-gitops）で、`field-content-*` の Application が Synced / Healthy になっていくのを見るのがわかりやすいです。CLI なら次のように確認できます。
+
+```bash
+oc get applications -n openshift-gitops
+oc get pods -n trusted-profile-analyzer
+oc get trustedprofileanalyzer -n trusted-profile-analyzer
+```
+
+TPA のコンソールは `https://server-trusted-profile-analyzer.<クラスタのドメイン>` です。RHDP の画面のユーザー情報にも URL を出すようにしています。
+
+ログインは `tpa` Realm の `admin` ユーザーで、パスワードは RHDP から渡される Keycloak 管理者のパスワードと同じにしています。忘れたときは次のコマンドで確認できます。
+
+```bash
+oc extract secret/tpa-realm-secrets -n keycloak --keys=admin-password --to=-
+```
+
+脆弱性データ（CVE リストと GitHub Advisory Database）の初回取り込みは、TPA が起動してから始まり、数時間かかるはずです。取り込みの状況は、TPA コンソールの Importers の画面で見られます。
+
+## 設定の切り替え
+
+`helm/values.yaml` でよく触りそうなものです。
+
+- `components.tpa.storage.type`: `mcg`（既定）か `filesystem`。MCG がうまく動かないときは `filesystem` にして、`operators.odf.enabled` と `components.mcg.enabled` を `false` にすれば、ODF なしで TPA の PVC にデータを保存します。製品のチャートは対応していますが、製品ドキュメントには載っていない構成です
+- `components.tpa.importers`: 取り込むデータの選択。UBI ベースのイメージを試すときは `redhatCsaf: true` にするのが良いと思います（取り込み量は増えます）
+- `components.tpa.oidc.insecure`: Ingress の証明書が自己署名で、TPA から Keycloak への接続が証明書エラーになるときだけ `true` にします
+
+## 最初の構築で確かめること
+
+手元では `helm template` での描画、TPA の製品チャート（3.1.1）での values の検証、ローカルの Keycloak 26.2 への Realm 定義の読み込みとトークンの確認までは済ませています。実際のクラスタではまだ動かしていないので、次の点は最初の構築で確認が必要です。
+
+- TPA Operator のチャネル名（`stable-v3` にしていますが、カタログ上の名前と合っているか）
+- RHBK の Operator が KeycloakRealmImport の `placeholders` に対応しているか（Keycloak 26.2 なら対応しているはずです）
+- RHDP が `keycloak.adminPassword` を注入しているか。入っていないと `field-content-tpa-realm` の描画が止まります
+- ODF 4.20 で、StorageCluster だけで MCG standalone ができるか（StorageSystem が要る場合は `components.mcg.createStorageSystem: true`）
+- Ingress の証明書が公開 CA のものか（ブラウザの警告と、TPA から Keycloak への接続に関わります）
+- デフォルトの StorageClass に、DB（45 GiB）、importer の作業領域（32 GiB）、MCG の分の容量があるか
+
+## 参考
+
+- [Red Hat Trusted Profile Analyzer 3.1 のドキュメント](https://docs.redhat.com/en/documentation/red_hat_trusted_profile_analyzer/3.1)
+- [trusted-profile-analyzer-operator](https://github.com/trustification/trusted-profile-analyzer-operator)（CR の spec は同梱の Helm チャートの values と同じ形）
+- [rhpds/core_workloads](https://github.com/rhpds/core_workloads)（`ocp4_workload_field_content`、`ocp4_workload_authentication_keycloak`）

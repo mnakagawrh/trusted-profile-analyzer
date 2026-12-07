@@ -1,0 +1,5 @@
+apiVersion: v2
+name: operator
+description: OLM で Operator を入れる汎用チャート（OperatorGroup + Subscription）
+type: application
+version: 0.1.0

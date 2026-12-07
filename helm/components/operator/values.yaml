@@ -1,0 +1,13 @@
+operator:
+  enabled: false
+  name: ""
+  namespace: ""
+  channel: ""
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Automatic
+  # true: AllNamespaces（OperatorGroup に targetNamespaces を書かない）
+  # false: OwnNamespace（自分の namespace だけを見る）
+  allNamespaces: false
+  # 空なら最新の CSV が入る
+  startingCSV: ""
