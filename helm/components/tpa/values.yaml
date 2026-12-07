@@ -12,8 +12,9 @@ tpa:
   oidc:
     insecure: false
   importers:
-    cve: true
+    cve: false
     osvGithub: true
+    osvGithubPath: advisories/github-reviewed
     redhatCsaf: false
     redhatSboms: false
 

@@ -103,8 +103,12 @@ components:
       insecure: false
 
     importers:
-      cve: true
+      # CVE リストは約 44 万件で、全件の取り込みに半日以上かかる。ライブラリの脆弱性は
+      # GitHub Advisory Database で足りるので、最初の検証では止めておく
+      cve: false
       osvGithub: true
+      # advisories だと未レビュー分を含めて 20 万件以上になる。github-reviewed（約 2.5 万件）に絞る
+      osvGithubPath: advisories/github-reviewed
       redhatCsaf: false
       redhatSboms: false
 
