@@ -68,7 +68,9 @@ oc extract secret/tpa-realm-secrets -n keycloak --keys=admin-password --to=-
 `helm/values.yaml` でよく触りそうなものです。
 
 - `components.tpa.storage.type`: `mcg`（既定）か `filesystem`。MCG がうまく動かないときは `filesystem` にして、`operators.odf.enabled` と `components.mcg.enabled` を `false` にすれば、ODF なしで TPA の PVC にデータを保存します。製品のチャートは対応していますが、製品ドキュメントには載っていない構成です
-- `components.tpa.importers`: 取り込むデータの選択。UBI ベースのイメージを試すときは `redhatCsaf: true` にするのが良いと思います（取り込み量は増えます）。importer は一度に1つずつしか取り込まないので、増やすほど全部揃うまでの時間が延びます
+- `components.tpa.importers`: 取り込むデータの選択。UBI ベースのイメージを試すときは `redhatCsaf: true` にするのが良いと思います（取り込み量は増えます）。importer は一度に1つずつしか取り込まないので、増やすほど全部揃うまでの時間が延びます。
+
+  importer の設定は、TrustedProfileAnalyzer CR ではなく、`components/tpa/templates/importers.yaml` の Job が DB に書き込んでいます。CR で設定すると、最初の1回は反映されますが、その後の変更が反映されないためです（Operator は Deployment などが変わったときしか更新をかけず、importer の設定はその更新時に走る Job でしか書き込まれません）。この Job は、中身が変わった importer だけを更新するので、実行中の取り込みを無駄に中断することはありません
 - `components.tpa.oidc.insecure`: Ingress の証明書が自己署名で、TPA から Keycloak への接続が証明書エラーになるときだけ `true` にします
 
 ## 最初の構築で確かめること

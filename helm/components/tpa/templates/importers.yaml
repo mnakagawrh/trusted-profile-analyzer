@@ -1,0 +1,95 @@
+{{- if .Values.tpa.enabled }}
+{{- $imp := .Values.tpa.importers }}
+{{- $super := printf "%s-superuser" (include "tpa.dbName" .) }}
+{{- /*
+importer の設定は、TPA の DB の importer テーブルに入っている。
+TrustedProfileAnalyzer CR の modules.createImporters でも設定できるが、Operator は Deployment などが
+変わったときしか Helm の upgrade をしないため、importer の設定だけを変えても DB に反映されない。
+そこで、製品チャートの Job と同じ SQL を、設定のハッシュを名前に含めた Job で流す。
+設定を変えると Job の名前が変わり、ArgoCD が新しい Job を作る（古い Job は prune される）。
+
+period は TPA の API が正規化して保存する形（1day）に合わせている。API で変更した後でも、
+中身が同じなら UPDATE が走らず、実行中の取り込みが中断されない。
+*/}}
+{{- $importers := dict
+  "cve" (dict "cve" (dict
+    "description" "CVE list v5"
+    "period" "1day"
+    "source" "https://github.com/CVEProject/cvelistV5"
+    "disabled" (not $imp.cve)))
+  "osv-github" (dict "osv" (dict
+    "description" "GitHub Advisory Database"
+    "period" "1day"
+    "source" "https://github.com/github/advisory-database"
+    "path" ($imp.osvGithubPath | default "advisories")
+    "disabled" (not $imp.osvGithub)))
+  "redhat-csaf" (dict "csaf" (dict
+    "description" "All Red Hat CSAF data"
+    "period" "1d"
+    "source" "redhat.com"
+    "fetchRetries" 50
+    "disabled" (not $imp.redhatCsaf)))
+  "redhat-sboms" (dict "sbom" (dict
+    "description" "All Red Hat SBOMs"
+    "period" "1d"
+    "source" "https://access.redhat.com/security/data/sbom/beta/"
+    "keys" (list "https://access.redhat.com/security/data/97f5eac4.txt#77E79ABE93673533ED09EBE2DCE3823597F5EAC4")
+    "fetchRetries" 50
+    "disabled" (not $imp.redhatSboms)))
+}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Values.tpa.name }}-importers-{{ $importers | toJson | sha256sum | trunc 8 }}
+  namespace: {{ .Values.tpa.namespace }}
+  annotations:
+    # TPA が DB のマイグレーションを終えてから流したいので、CR より後にする
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  # importer テーブルができるまでは失敗するので、しばらく再試行させる
+  backoffLimit: 60
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: psql
+          image: registry.redhat.io/rhel9/postgresql-16:latest
+          env:
+            - name: PGHOST
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $super }}
+                  key: host
+            - name: PGPORT
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $super }}
+                  key: port
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $super }}
+                  key: username
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $super }}
+                  key: password
+            - name: PGDATABASE
+              value: trustify
+            - name: PGSSLMODE
+              value: require
+          command:
+            - psql
+            - -v
+            - ON_ERROR_STOP=1
+            - -c
+            - |
+              {{- range $name, $config := $importers }}
+              INSERT INTO importer (name, revision, state, last_change, configuration)
+              VALUES ({{ $name | squote }}, gen_random_uuid(), 0, now(), '{{ $config | toJson }}'::jsonb)
+              ON CONFLICT (name) DO UPDATE
+              SET revision = EXCLUDED.revision, configuration = EXCLUDED.configuration
+              WHERE importer.configuration IS DISTINCT FROM EXCLUDED.configuration;
+              {{- end }}
+{{- end }}
