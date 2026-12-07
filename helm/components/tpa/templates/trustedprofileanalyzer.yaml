@@ -97,7 +97,7 @@ spec:
             description: GitHub Advisory Database
             period: 1d
             source: https://github.com/github/advisory-database
-            path: advisories
+            path: {{ $imp.osvGithubPath | default "advisories" }}
             disabled: {{ not $imp.osvGithub }}
         redhat-csaf:
           csaf:

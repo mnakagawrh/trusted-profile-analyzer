@@ -33,8 +33,8 @@ helm/
 
 カタログは Field Sourced Content - OpenShift (Shared Clusters) を使います。
 
-- クラウド: CNV
-- 構成: multi-node。ワーカーは 3 台、合計 24 vCPU / 64 GB くらいを目安にしています（TPA の server と importer だけで 8 GB ずつ要求するため）
+- クラウド: AWS（2026年12月時点では CNV のリソースが逼迫しているため、AWS を勧められています）
+- 構成: SNO で動作を確認しました（32 コア / 128 GB のノード1台）。TPA の server と importer だけで 8 GB ずつ要求するので、multi-node にする場合も合計 24 vCPU / 64 GB くらいはあったほうが良いです
 - OpenShift: 4.20
 - base workloads: すべてチェックなし
 - User Count: 0
@@ -61,14 +61,14 @@ TPA のコンソールは `https://server-trusted-profile-analyzer.<クラスタ
 oc extract secret/tpa-realm-secrets -n keycloak --keys=admin-password --to=-
 ```
 
-脆弱性データ（CVE リストと GitHub Advisory Database）の初回取り込みは、TPA が起動してから始まり、数時間かかるはずです。取り込みの状況は、TPA コンソールの Importers の画面で見られます。
+脆弱性データの初回取り込みは、TPA が起動してから始まります。最初の構築では CVE リストも取り込んでいましたが、約 44 万件あり、2 時間で 16% しか進みませんでした（残りの見込みは 11 時間）。そのため今は CVE リストを止め、GitHub Advisory Database もレビュー済みのもの（`advisories/github-reviewed`）だけにしています。取り込みの状況は、TPA コンソールの Importers の画面か、importer の Pod のログで見られます。
 
 ## 設定の切り替え
 
 `helm/values.yaml` でよく触りそうなものです。
 
 - `components.tpa.storage.type`: `mcg`（既定）か `filesystem`。MCG がうまく動かないときは `filesystem` にして、`operators.odf.enabled` と `components.mcg.enabled` を `false` にすれば、ODF なしで TPA の PVC にデータを保存します。製品のチャートは対応していますが、製品ドキュメントには載っていない構成です
-- `components.tpa.importers`: 取り込むデータの選択。UBI ベースのイメージを試すときは `redhatCsaf: true` にするのが良いと思います（取り込み量は増えます）
+- `components.tpa.importers`: 取り込むデータの選択。UBI ベースのイメージを試すときは `redhatCsaf: true` にするのが良いと思います（取り込み量は増えます）。importer は一度に1つずつしか取り込まないので、増やすほど全部揃うまでの時間が延びます
 - `components.tpa.oidc.insecure`: Ingress の証明書が自己署名で、TPA から Keycloak への接続が証明書エラーになるときだけ `true` にします
 
 ## 最初の構築で確かめること
