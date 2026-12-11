@@ -102,10 +102,14 @@ components:
       # Ingress の証明書が自己署名で、TPA から Keycloak への接続が失敗するときだけ true にする
       insecure: false
 
+    # importer が同時に取り込む数。1 だと CVE リスト（約 44 万件、半日以上かかる）の取り込み中は
+    # ほかの取り込みが待たされるので、並行して動かす
+    importerConcurrency: 4
+
     importers:
-      # CVE リストは約 44 万件で、全件の取り込みに半日以上かかる。ライブラリの脆弱性は
-      # GitHub Advisory Database で足りるので、最初の検証では止めておく
-      cve: false
+      # CVE の深刻度（CVSS）は CVE リストから来る。全件の取り込みには半日以上かかるので、
+      # 払い出し直後から取り込みが始まるよう有効にしておく
+      cve: true
       osvGithub: true
       # advisories だと未レビュー分を含めて 20 万件以上になる。github-reviewed（約 2.5 万件）に絞る
       osvGithubPath: advisories/github-reviewed

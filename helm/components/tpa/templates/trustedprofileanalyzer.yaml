@@ -82,6 +82,8 @@ spec:
       enabled: true
     migrateDatabase:
       enabled: true
+    importer:
+      concurrency: {{ .Values.tpa.importerConcurrency | default 1 }}
     # importer の設定は importers.yaml の Job で DB に書き込む（Operator 経由だと変更が反映されないため）
     createImporters:
       enabled: false

@@ -11,6 +11,7 @@ tpa:
     filesystemSize: 45Gi
   oidc:
     insecure: false
+  importerConcurrency: 1
   importers:
     cve: false
     osvGithub: true
