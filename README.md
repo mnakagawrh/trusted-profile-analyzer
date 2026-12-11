@@ -1,9 +1,31 @@
 # Trusted Profile Analyzer 検証環境（Field Sourced Content）
 
 Red Hat Demo Platform の Field Sourced Content で、Trusted Profile Analyzer（TPA）3.1 の検証環境を作るための Helm チャートです。
-TPA が何で、なぜこの構成にしたかは [tpa-overview.md](tpa-overview.md) にまとめています。
+TPA の構成や、なぜこの構成にしたかの経緯は [tpa-overview.md](tpa-overview.md) にまとめています。
 
-## 何ができるか
+## TPA とは
+
+TPA は、ソフトウェアの部品表（SBOM）と脆弱性情報を集めて、「どのソフトウェアにどんな部品が入っていて、そのうちどれに既知の脆弱性があるか」を調べるための製品です。アップストリームは [Trustify](https://github.com/guacsec/trustify) です。
+
+TPA 自身はイメージやソースコードをスキャンしません。syft などの別のツールで作った SBOM（CycloneDX 1.3〜1.6、SPDX 2.2 / 2.3）を取り込み、それを外部から取り込んだ脆弱性情報と、パッケージの識別子（PURL）で突き合わせます。そのため、チェックできるのは SBOM があるものだけです。自社のアプリやコンテナイメージは SBOM を作れば見られますし、Red Hat 製品は Red Hat が公開している SBOM を取り込めば見られます。
+
+脆弱性情報は、importer が外部のデータを定期的に取り込み、TPA の PostgreSQL に貯めます。チェックのたびに外部へ問い合わせるわけではありません。取り込み元には次のものがあります。
+
+- GitHub Advisory Database。npm、Maven、PyPI、Go などのライブラリの脆弱性（この環境で有効）
+- CVE リスト。CVE の説明や深刻度（CVSS）（この環境で有効）
+- Red Hat CSAF / VEX と Red Hat 製品の SBOM。Red Hat 製品や RPM パッケージに影響するかどうか
+
+画面（Web コンソール）と REST API で、次のようなことができます。
+
+- SBOM ごとに、含まれるパッケージと、影響する脆弱性の一覧を見る
+- 逆に、ある CVE やパッケージが、どの SBOM に入っているかを探す
+- ライセンスの情報を見る
+
+3.1 では、LLM を使って脆弱性が実際に悪用できるかを分析する Exploit Intelligence も入りましたが、この環境では使っていません。
+
+この環境の設定では、OS のパッケージ（deb、rpm）の脆弱性は出てきません。RPM は Red Hat CSAF の importer を有効にすれば見られるようになるはずです。深刻度のスコアは CVE リストの取り込みが終わるまで空のままで、全件が揃うまでには半日以上かかります。
+
+## このチャートで入るもの
 
 払い出しが終わると、ArgoCD が次のものを順に入れます。
 
@@ -61,14 +83,14 @@ TPA のコンソールは `https://server-trusted-profile-analyzer.<クラスタ
 oc extract secret/tpa-realm-secrets -n keycloak --keys=admin-password --to=-
 ```
 
-脆弱性データの初回取り込みは、TPA が起動してから始まります。最初の構築では CVE リストも取り込んでいましたが、約 44 万件あり、2 時間で 16% しか進みませんでした（残りの見込みは 11 時間）。そのため今は CVE リストを止め、GitHub Advisory Database もレビュー済みのもの（`advisories/github-reviewed`）だけにしています。取り込みの状況は、TPA コンソールの Importers の画面か、importer の Pod のログで見られます。
+脆弱性データの初回取り込みは、TPA が起動してから始まります。最初の構築では CVE リストも取り込んでいましたが、約 44 万件あり、2 時間で 16% しか進みませんでした（残りの見込みは 11 時間）。そのため、GitHub Advisory Database はレビュー済みのもの（`advisories/github-reviewed`）だけにし、importer の同時実行数を 4 にしています。CVE リストに時間がかかっても、GitHub Advisory Database は並行して取り込まれるので、ライブラリの脆弱性は 1 時間ほどで見られるようになります。取り込みの状況は、TPA コンソールの Importers の画面か、importer の Pod のログで見られます。
 
 ## 設定の切り替え
 
 `helm/values.yaml` でよく触りそうなものです。
 
 - `components.tpa.storage.type`: `mcg`（既定）か `filesystem`。MCG がうまく動かないときは `filesystem` にして、`operators.odf.enabled` と `components.mcg.enabled` を `false` にすれば、ODF なしで TPA の PVC にデータを保存します。製品のチャートは対応していますが、製品ドキュメントには載っていない構成です
-- `components.tpa.importers`: 取り込むデータの選択。UBI ベースのイメージを試すときは `redhatCsaf: true` にするのが良いと思います（取り込み量は増えます）。importer は一度に1つずつしか取り込まないので、増やすほど全部揃うまでの時間が延びます。
+- `components.tpa.importers`: 取り込むデータの選択。UBI ベースのイメージを試すときは `redhatCsaf: true` にするのが良いと思います（取り込み量は増えます）。同時に取り込む数は `components.tpa.importerConcurrency`（既定は 4）で変えられます。
 
   importer の設定は、TrustedProfileAnalyzer CR ではなく、`components/tpa/templates/importers.yaml` の Job が DB に書き込んでいます。CR で設定すると、最初の1回は反映されますが、その後の変更が反映されないためです（Operator は Deployment などが変わったときしか更新をかけず、importer の設定はその更新時に走る Job でしか書き込まれません）。この Job は、中身が変わった importer だけを更新するので、実行中の取り込みを無駄に中断することはありません
 - `components.tpa.oidc.insecure`: Ingress の証明書が自己署名で、TPA から Keycloak への接続が証明書エラーになるときだけ `true` にします
