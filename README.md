@@ -13,7 +13,7 @@ TPA 自身はイメージやソースコードをスキャンしません。syft
 
 - GitHub Advisory Database。npm、Maven、PyPI、Go などのライブラリの脆弱性（この環境で有効）
 - CVE リスト。CVE の説明や深刻度（CVSS）（この環境で有効）
-- Red Hat CSAF / VEX と Red Hat 製品の SBOM。Red Hat 製品や RPM パッケージに影響するかどうか
+- Red Hat CSAF / VEX と Red Hat 製品の SBOM。Red Hat 製品や RPM パッケージに影響するかどうか（この環境で有効。Red Hat の SBOM は、製品ドキュメントにある `beta` の URL が 404 になっていたので、今の公開場所の `https://security.access.redhat.com/data/sbom/v1/` から取り込んでいます）
 
 画面（Web コンソール）と REST API で、次のようなことができます。
 
@@ -23,7 +23,7 @@ TPA 自身はイメージやソースコードをスキャンしません。syft
 
 3.1 では、LLM を使って脆弱性が実際に悪用できるかを分析する Exploit Intelligence も入りましたが、この環境では使っていません。
 
-この環境の設定では、OS のパッケージ（deb、rpm）の脆弱性は出てきません。RPM は Red Hat CSAF の importer を有効にすれば見られるようになるはずです。深刻度のスコアは CVE リストの取り込みが終わるまで空のままで、全件が揃うまでには半日以上かかります。
+Debian の deb パッケージの脆弱性は、取り込み元がないため出てきません。RPM は Red Hat CSAF で見られるはずです。深刻度のスコアは CVE リストの取り込みが終わるまで空のままで、全件が揃うまでには半日以上かかります。
 
 ## このチャートで入るもの
 
@@ -90,7 +90,7 @@ oc extract secret/tpa-realm-secrets -n keycloak --keys=admin-password --to=-
 `helm/values.yaml` でよく触りそうなものです。
 
 - `components.tpa.storage.type`: `mcg`（既定）か `filesystem`。MCG がうまく動かないときは `filesystem` にして、`operators.odf.enabled` と `components.mcg.enabled` を `false` にすれば、ODF なしで TPA の PVC にデータを保存します。製品のチャートは対応していますが、製品ドキュメントには載っていない構成です
-- `components.tpa.importers`: 取り込むデータの選択。UBI ベースのイメージを試すときは `redhatCsaf: true` にするのが良いと思います（取り込み量は増えます）。同時に取り込む数は `components.tpa.importerConcurrency`（既定は 4）で変えられます。
+- `components.tpa.importers`: 取り込むデータの選択。今は CVE リスト、GitHub Advisory Database、Red Hat CSAF、Red Hat SBOM をすべて有効にしています。画面で importer を有効・無効にした場合も、ここを合わせておかないと、次に設定を push したときに values の内容へ戻ります。同時に取り込む数は `components.tpa.importerConcurrency`（既定は 4）で変えられます。
 
   importer の設定は、TrustedProfileAnalyzer CR ではなく、`components/tpa/templates/importers.yaml` の Job が DB に書き込んでいます。CR で設定すると、最初の1回は反映されますが、その後の変更が反映されないためです（Operator は Deployment などが変わったときしか更新をかけず、importer の設定はその更新時に走る Job でしか書き込まれません）。この Job は、中身が変わった importer だけを更新するので、実行中の取り込みを無駄に中断することはありません
 - `components.tpa.oidc.insecure`: Ingress の証明書が自己署名で、TPA から Keycloak への接続が証明書エラーになるときだけ `true` にします

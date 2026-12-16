@@ -8,8 +8,11 @@ TrustedProfileAnalyzer CR の modules.createImporters でも設定できるが�
 そこで、製品チャートの Job と同じ SQL を、設定のハッシュを名前に含めた Job で流す。
 設定を変えると Job の名前が変わり、ArgoCD が新しい Job を作る（古い Job は prune される）。
 
-period は TPA の API が正規化して保存する形（1day）に合わせている。API で変更した後でも、
-中身が同じなら UPDATE が走らず、実行中の取り込みが中断されない。
+period と v3Signatures は、TPA の API や画面で変更したときに正規化して保存される形に合わせている。
+画面で変更した後でも、中身が同じなら UPDATE が走らず、実行中の取り込みが中断されない。
+
+Red Hat の SBOM の公開場所は、製品ドキュメントのテンプレートにある .../security/data/sbom/beta/ から
+https://security.access.redhat.com/data/sbom/v1/ に変わっている（beta は 404）。
 */}}
 {{- $importers := dict
   "cve" (dict "cve" (dict
@@ -25,16 +28,18 @@ period は TPA の API が正規化して保存する形（1day）に合わせ�
     "disabled" (not $imp.osvGithub)))
   "redhat-csaf" (dict "csaf" (dict
     "description" "All Red Hat CSAF data"
-    "period" "1d"
+    "period" "1day"
     "source" "redhat.com"
     "fetchRetries" 50
+    "v3Signatures" false
     "disabled" (not $imp.redhatCsaf)))
   "redhat-sboms" (dict "sbom" (dict
     "description" "All Red Hat SBOMs"
-    "period" "1d"
-    "source" "https://access.redhat.com/security/data/sbom/beta/"
+    "period" "1day"
+    "source" "https://security.access.redhat.com/data/sbom/v1/"
     "keys" (list "https://access.redhat.com/security/data/97f5eac4.txt#77E79ABE93673533ED09EBE2DCE3823597F5EAC4")
     "fetchRetries" 50
+    "v3Signatures" false
     "disabled" (not $imp.redhatSboms)))
 }}
 apiVersion: batch/v1

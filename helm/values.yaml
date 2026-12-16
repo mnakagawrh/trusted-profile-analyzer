@@ -113,8 +113,9 @@ components:
       osvGithub: true
       # advisories だと未レビュー分を含めて 20 万件以上になる。github-reviewed（約 2.5 万件）に絞る
       osvGithubPath: advisories/github-reviewed
-      redhatCsaf: false
-      redhatSboms: false
+      # Red Hat 製品と RPM の脆弱性情報（VEX）、Red Hat 製品の SBOM
+      redhatCsaf: true
+      redhatSboms: true
 
 # ============================================================
 # RHDP が注入する値（ここは空のままにしておく）
