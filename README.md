@@ -104,7 +104,7 @@ oc extract secret/tpa-realm-secrets -n keycloak --keys=admin-password --to=-
 - RHDP が `keycloak.adminPassword` を注入しているか。入っていないと `field-content-tpa-realm` の描画が止まります
 - ODF 4.20 で、StorageCluster だけで MCG standalone ができるか（StorageSystem が要る場合は `components.mcg.createStorageSystem: true`）
 - Ingress の証明書が公開 CA のものか（ブラウザの警告と、TPA から Keycloak への接続に関わります）
-- デフォルトの StorageClass に、DB（45 GiB）、importer の作業領域（32 GiB）、MCG の分の容量があるか
+- デフォルトの StorageClass に、DB（150 GiB）、importer の作業領域（32 GiB）、MCG の分の容量があるか。DB は当初 45 GiB にしていましたが、Red Hat CSAF の取り込みの途中で満杯になったため広げました
 
 ## 参考
 

@@ -89,7 +89,8 @@ components:
 
     database:
       instances: 1
-      storageSize: 45Gi
+      # 45Gi（ドキュメントの初期値）では、Red Hat CSAF の取り込みが 83% のところで満杯になった
+      storageSize: 150Gi
 
     storage:
       # mcg: MCG の ObjectBucketClaim を使う（製品ドキュメントの構成に近い）
