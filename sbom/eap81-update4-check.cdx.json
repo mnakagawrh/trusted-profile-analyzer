@@ -1,0 +1,112 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:b835a66b-c7dc-4fcd-8f10-120d4c30428d",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-18T01:55:06Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "handcrafted",
+          "version": "1"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "eap81-update4-check",
+      "name": "eap-8.1-update-4.0-check",
+      "version": "8.1.4",
+      "description": "Packages of EAP 8.1 Update 4.0 that RHACS reported as vulnerable (handcrafted, not a real image)"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/com.h2database/h2@2.2.224.redhat-00003?type=jar",
+      "group": "com.h2database",
+      "name": "h2",
+      "version": "2.2.224.redhat-00003",
+      "purl": "pkg:maven/com.h2database/h2@2.2.224.redhat-00003?type=jar"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/io.undertow/undertow-core@2.3.20.SP4-redhat-00001?type=jar",
+      "group": "io.undertow",
+      "name": "undertow-core",
+      "version": "2.3.20.SP4-redhat-00001",
+      "purl": "pkg:maven/io.undertow/undertow-core@2.3.20.SP4-redhat-00001?type=jar"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/commons-io/commons-io@2.16.1.redhat-00002?type=jar",
+      "group": "commons-io",
+      "name": "commons-io",
+      "version": "2.16.1.redhat-00002",
+      "purl": "pkg:maven/commons-io/commons-io@2.16.1.redhat-00002?type=jar"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/commons-io/commons-io@2.8.0.redhat-00001?type=jar",
+      "group": "commons-io",
+      "name": "commons-io",
+      "version": "2.8.0.redhat-00001",
+      "purl": "pkg:maven/commons-io/commons-io@2.8.0.redhat-00001?type=jar"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/commons-beanutils/commons-beanutils@1.11.0.redhat-00001?type=jar",
+      "group": "commons-beanutils",
+      "name": "commons-beanutils",
+      "version": "1.11.0.redhat-00001",
+      "purl": "pkg:maven/commons-beanutils/commons-beanutils@1.11.0.redhat-00001?type=jar"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/io.netty/netty-codec-http2@4.1.128.Final-redhat-00001?type=jar",
+      "group": "io.netty",
+      "name": "netty-codec-http2",
+      "version": "4.1.128.Final-redhat-00001",
+      "purl": "pkg:maven/io.netty/netty-codec-http2@4.1.128.Final-redhat-00001?type=jar"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "eap81-update4-check",
+      "dependsOn": [
+        "pkg:maven/com.h2database/h2@2.2.224.redhat-00003?type=jar",
+        "pkg:maven/io.undertow/undertow-core@2.3.20.SP4-redhat-00001?type=jar",
+        "pkg:maven/commons-io/commons-io@2.16.1.redhat-00002?type=jar",
+        "pkg:maven/commons-io/commons-io@2.8.0.redhat-00001?type=jar",
+        "pkg:maven/commons-beanutils/commons-beanutils@1.11.0.redhat-00001?type=jar",
+        "pkg:maven/io.netty/netty-codec-http2@4.1.128.Final-redhat-00001?type=jar"
+      ]
+    },
+    {
+      "ref": "pkg:maven/com.h2database/h2@2.2.224.redhat-00003?type=jar",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:maven/io.undertow/undertow-core@2.3.20.SP4-redhat-00001?type=jar",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:maven/commons-io/commons-io@2.16.1.redhat-00002?type=jar",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:maven/commons-io/commons-io@2.8.0.redhat-00001?type=jar",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:maven/commons-beanutils/commons-beanutils@1.11.0.redhat-00001?type=jar",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:maven/io.netty/netty-codec-http2@4.1.128.Final-redhat-00001?type=jar",
+      "dependsOn": []
+    }
+  ]
+}

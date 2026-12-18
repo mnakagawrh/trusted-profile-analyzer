@@ -1,0 +1,68 @@
+# EAP 8.1 のアプリケーションイメージを S2I で作るためのビルド定義
+#
+#   oc new-project eap-build
+#   oc apply -n eap-build -f buildconfig.yaml
+#
+# 使い方は同じディレクトリの README.md を参照
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: eap81-helloworld-build-artifacts
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: eap81-helloworld
+---
+# 1段目: builder イメージで helloworld をビルドし、Galleon で EAP サーバーを組み立てる（/opt/server）
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: eap81-helloworld-build-artifacts
+spec:
+  source:
+    type: Git
+    git:
+      uri: https://github.com/jboss-developer/jboss-eap-quickstarts.git
+      ref: 8.1.x
+    contextDir: helloworld
+  strategy:
+    type: Source
+    sourceStrategy:
+      from:
+        kind: DockerImage
+        name: registry.redhat.io/jboss-eap-8/eap81-openjdk17-builder-openshift-rhel9:latest
+  output:
+    to:
+      kind: ImageStreamTag
+      name: eap81-helloworld-build-artifacts:latest
+  resources:
+    limits:
+      memory: 4Gi
+---
+# 2段目: runtime イメージに /opt/server を載せる（EAP 8 のアプリケーションイメージの一般的な作り）
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: eap81-helloworld
+spec:
+  source:
+    type: Dockerfile
+    dockerfile: |
+      FROM registry.redhat.io/jboss-eap-8/eap81-openjdk17-runtime-openshift-rhel9:latest
+      COPY --chown=jboss:root server $JBOSS_HOME
+      RUN chmod -R ug+rwX $JBOSS_HOME
+    images:
+      - from:
+          kind: ImageStreamTag
+          name: eap81-helloworld-build-artifacts:latest
+        paths:
+          - sourcePath: /opt/server
+            destinationDir: .
+  strategy:
+    type: Docker
+    dockerStrategy: {}
+  output:
+    to:
+      kind: ImageStreamTag
+      name: eap81-helloworld:latest
